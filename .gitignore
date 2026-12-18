@@ -1,0 +1,16 @@
+# swamp keeps its repository settings, definitions and data beside the
+# extension when it is run from this checkout. None of it belongs in git.
+.swamp.yaml
+/grants/
+/models/
+/vaults/
+/workflows/
+
+# BEGIN swamp managed section - DO NOT EDIT
+
+# Runtime data (not needed in version control)
+.swamp/
+
+# Local extension sources (developer-specific, not shared)
+.swamp-sources.yaml
+# END swamp managed section

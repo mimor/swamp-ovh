@@ -1,0 +1,66 @@
+# Proving
+
+What was run before `@mimor/ovh` was first published, on 2026-12-18, by `swamp`
+20261218.014708.0 running the extension from the private repository it was
+developed in, before this public one was made from it, against the maintainer's
+own OVHcloud account in the `ovh-eu` region. The keys came from a swamp vault;
+none was typed or printed. The records themselves stay out of the repo; this
+page holds what was read from them.
+
+## Verdict
+
+**To be judged by the maintainer.**
+
+Every method that only reads ran against the live account and did what the
+README says. No method that changes anything at OVH has been run against a live
+account: those are covered by the tests only.
+
+## The bar
+
+- Every read-only method of both types runs against the live account.
+- Nothing on the account is changed. No method that can change a domain or a
+  zone is run, not even as a dry run.
+- What the methods store matches what the OVH API schema says it returns.
+
+## Runs
+
+| Step                                      | Result                                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `sync` of the domain type                 | stored 5 domains, each with every field of the `domain` resource                            |
+| `listZones`                               | stored 5 zones                                                                              |
+| `syncRecords`                             | stored 47 records over 5 zones, of the types A, CNAME, MX, NS, SPF, SRV and TXT             |
+| `exportZone` of one zone                  | saved the zone file                                                                         |
+| `syncRecords` of a zone that is not there | failed before anything was stored, with an error listing the zones of the account           |
+| `sync` with keys OVH does not accept      | failed with `OVH GET /domain failed with 403: This credential is not valid`; nothing stored |
+| the `swamp data query` line of the README | returned one line per domain                                                                |
+
+What the runs showed about the API, beyond its schema:
+
+- 38 of the 47 records had a TTL of 0, which is how OVH returns a record on the
+  default of the zone.
+- 11 of the 13 text records came back inside quotes. None was split over several
+  quoted strings.
+- OVH names its own name servers `hosting` on these domains, where its schema
+  also lists `hosted`. The extension stores the name as it comes.
+
+## Checked against the API schema
+
+The paths, methods, request bodies and answers the extension uses were compared
+with <https://eu.api.ovh.com/1.0/domain.json> on 2026-12-18: every call exists
+there as a production call, the bodies sent hold only fields the schema lets a
+caller set, and the record types accepted are the schema's
+`domain.zone.RecordTypeEnum`. The schemas of the `ovh-ca` and `ovh-us` regions
+offer `/domain` as well.
+
+## Not run
+
+- `ensureRecords` and `deleteRecords`, also not as a dry run.
+- `setNameServers`, `setTransferLock` and `setAutoRenew`.
+- A rate-limited call (HTTP 429) and a change that stops part-way. Both are
+  covered by the tests only.
+- The `ovh-ca` and `ovh-us` regions.
+
+That a record created without a `ttl` gets the default of the zone is taken from
+the schema, where `ttl` is optional on a create, and has not been seen on a live
+zone. Neither has a `DKIM` or `DMARC` record: whether OVH returns those under
+the type they were given is not known.

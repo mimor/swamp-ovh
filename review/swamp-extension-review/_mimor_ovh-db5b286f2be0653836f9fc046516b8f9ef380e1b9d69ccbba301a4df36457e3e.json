@@ -1,0 +1,82 @@
+{
+  "extension": "@mimor/ovh",
+  "version": "2026.12.18.1",
+  "reviewedAt": "2026-12-18T14:04:59Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "applicationKey, applicationSecret and consumerKey are sensitive global arguments, wired from a vault by expression in the README and in every description. They go into the request headers and the signature only: no resource, file or log line holds one, and a test checks that no error text does. The 403 hint lists the rules of the consumer key, which are not secret. The README names the narrowest rules for reading and for changing."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Every method logs one info line on completion with structured placeholders (counts, the zone or domain, the task id); a change that stops part-way logs a warning with what was done. By design there is no entry line. Nothing sensitive is logged. Fixed in this review: before it only the dry run logged anything."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Every refusal is an OvhApiError with the call, the HTTP status, OVH's message and its error class; a call that was not granted also lists the rules the key holds. A zone or domain the account does not have fails before any request that changes something, naming the ones it has. Answers are parsed, so a missing field fails with the call and the field before anything is stored. Deliberate departure from throw-before-write: when ensureRecords or deleteRecords stops part-way, the records it did change are real, so it refreshes the zone, writes change-<zone> with status partial, what was applied and the error, re-reads the records, and then throws. That swamp keeps data written before a throw was checked on swamp 20261218.014708.0 with a throwaway behavior. Fixed in this review: an answer that is not JSON and a clock answer that is not a timestamp were a SyntaxError and a silently bad signature."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "61 tests with createModelTestContext against an in-memory stand-in for the OVH API, injected as the client; none reaches OVH. Every method on success; unknown zone and domain; a refused change; a failure part-way and a failed refresh; dry run and missing confirm; null TTL and subdomain; an unknown field and a wrong shape in an answer; 429 with and without Retry-After and giving up; signing; and two tests that parse every resource each type writes against the strict schema of its spec. Not covered by a live run: every method that changes something at OVH, see docs/proving.md."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "ensureRecords run twice changes nothing the second time; a record that already exists is kept, not created again. deleteRecords of a record that is gone succeeds with status unchanged. A change that stopped part-way is finished by running it again. A rate-limited call (429) was not carried out, so it is made again after Retry-After, four times in all. Fixed in this review: a text value OVH holds as several quoted strings never matched the same value written as one, so it would have been created again on every run; a new record without a TTL was sent with ttl 0 rather than without one. Known limit: setNameServers always posts, also when the name servers are already the ones asked for."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Every path, method and body was compared with https://eu.api.ovh.com/1.0/domain.json on 2026-12-18: all are production calls, bodies hold only writable fields (RecordCreate, RecordUpdate, nameServer.UpdatePayload, transferLockStatus on DomainService, renew on services.Service), and the record types are domain.zone.RecordTypeEnum. Answers are parsed with zod before use. OVH list calls are not paginated, so nothing is capped and no truncated field applies. 429 is retried honouring Retry-After. Read-only calls were run against a live account. Not seen live: whether OVH returns DKIM and DMARC records under the type they were given."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Every response body is read, of errors and of rate-limited tries too. The run's AbortSignal is passed to every fetch and to the wait between tries. No file or temporary resource is opened; the zone file goes through createFileWriter. The id of every record created is in change-<zone>, and the task id of a name-server change in task-<domain>."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "README, descriptions, tests and docs use example.com, example.net, example.org and RFC 5737 addresses only, and made-up keys such as ak and ck. An rg scan of every file for IPv4 literals, e-mail addresses, host names and the names of the network this was developed on found only the OVH API hosts, ovhcloud.com, swamp-club.com, deno.land and the GitHub repository URL. docs/proving.md gives counts of the live account and no name. The LICENSE names the copyright holder, as intended. The history of the private repository is not published: the public one starts from one commit."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Global arguments, method arguments and every resource are plain z.object, with no passthrough or loose object. Resources are written with exactly the fields of their schema: answers are parsed and narrowed first. Two fields are open on purpose: requested in the task resource is a record of what was sent, which differs per method, and OVH's enums (state, lock status, name server type, record type on stored records) are strings, so a value OVH adds does not fail a sync. Methods accept a _client argument that the tests use to stand in for OVH; it is not in any argument schema, so swamp strips it from real input."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Every resource and the zonefile file have lifetime infinite and a garbageCollection count: zone 10, records 20, change 50, zonefile 20, domain 20, task 50."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Records have create and update (ensureRecords), delete (deleteRecords) and sync (syncRecords). Domains and zones are not created or deleted through this extension on purpose: registering or dropping a domain is a purchase. They have sync and listZones, and the three settings a domain has are each a method."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Pre-flight validation runs inside each method before any request that changes something: the zone or domain must be on the account, the same record must not be asked for twice, and deleteRecords only plans without confirm: true. Both record methods take dryRun, which stores the plan and changes nothing. There are no labelled checks to skip."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "dns: zone-<zone>, records-<zone>, change-<zone>, zonefile-<zone>. domain: domain-<domain>, task-<domain>. Each name belongs to one spec. change-<zone> is written by ensureRecords and deleteRecords and task-<domain> by the three set methods, each time with the same shape and an operation or action field saying which."
+    },
+    {
+      "id": "data-access",
+      "verdict": "na",
+      "note": "No method reads stored state back: every method reads the current state from OVH."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "na",
+      "note": "First published version."
+    }
+  ]
+}

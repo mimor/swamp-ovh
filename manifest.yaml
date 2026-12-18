@@ -1,0 +1,27 @@
+manifestVersion: 1
+name: "@mimor/ovh"
+version: "2026.12.18.1"
+license: MIT
+repository: https://github.com/mimor/swamp-ovh
+description: |
+  Manages the domains and DNS zones of an OVHcloud account through the OVH API.
+  The domain type records the state, expiry, renewal, transfer lock and name
+  servers of each registered domain, and changes the name servers, the transfer
+  lock and automatic renewal. The dns type records zones and their records,
+  exports a zone as a BIND zone file, and creates, updates and deletes records
+  additively, with a dry run for every change and a confirmation for deletes.
+
+behaviors:
+  - domain.ts
+  - dns.ts
+
+additionalFiles:
+  - README.md
+  - LICENSE
+
+labels:
+  - ovh
+  - ovhcloud
+  - dns
+  - domains
+  - registrar

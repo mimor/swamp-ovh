@@ -1,0 +1,6 @@
+version: 1
+accept:
+  - rule: behavior-spelling
+    reason: >-
+      Written with the behavior spelling the swamp authoring guide asks of new
+      extensions. Clients older than swamp 20261013.185836.0 cannot load it.

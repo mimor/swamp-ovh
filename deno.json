@@ -1,0 +1,15 @@
+{
+  "tasks": {
+    "check": "deno check extensions/behaviors/",
+    "lint": "deno lint",
+    "fmt": "deno fmt",
+    "fmt:check": "deno fmt --check",
+    "test": "deno test extensions/behaviors/"
+  },
+  "lint": {
+    "rules": {
+      "exclude": ["no-import-prefix"]
+    }
+  },
+  "exclude": [".swamp/", "_tmp/", ".claude/"]
+}
