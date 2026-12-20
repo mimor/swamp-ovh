@@ -1,0 +1,15 @@
+# Weekly version updates for the actions the workflows use. Minor and patch
+# updates arrive together in one pull request; a major update gets a pull
+# request of its own. The actions are pinned to a commit, and Dependabot moves
+# the pin and the version comment beside it together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
