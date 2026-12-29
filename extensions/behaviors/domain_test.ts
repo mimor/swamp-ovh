@@ -117,18 +117,50 @@ Deno.test("setTransferLock unlocks a domain", async () => {
   assertEquals(ovh.domains.get("example.org")!.transferLockStatus, "unlocked");
 });
 
-Deno.test("setAutoRenew keeps the other renewal settings", async () => {
+Deno.test("setAutoRenew sets manual payment to its opposite and keeps the rest", async () => {
+  for (const automatic of [true, false]) {
+    for (const manualPayment of [true, false, null]) {
+      const ovh = seed();
+      ovh.serviceInfos.set("example.com", {
+        renew: {
+          automatic: !automatic,
+          deleteAtExpiration: true,
+          forced: true,
+          manualPayment,
+          period: 24,
+        },
+      });
+      const { context } = createModelTestContext({ globalArgs: creds });
+      await run("setAutoRenew", {
+        domain: "example.com",
+        automatic,
+        _client: ovh.client,
+      }, context);
+      assertEquals(ovh.serviceInfos.get("example.com")!.renew, {
+        automatic,
+        deleteAtExpiration: true,
+        forced: true,
+        manualPayment: !automatic,
+        period: 24,
+      });
+    }
+  }
+});
+
+Deno.test("setAutoRenew sends no period when OVH holds none", async () => {
   const ovh = seed();
+  ovh.serviceInfos.set("example.com", { renew: null });
   const { context } = createModelTestContext({ globalArgs: creds });
   await run("setAutoRenew", {
     domain: "example.com",
-    automatic: false,
+    automatic: true,
     _client: ovh.client,
   }, context);
   assertEquals(ovh.serviceInfos.get("example.com")!.renew, {
-    automatic: false,
+    automatic: true,
     deleteAtExpiration: false,
     forced: false,
+    manualPayment: false,
   });
 });
 
@@ -214,7 +246,13 @@ Deno.test("setTransferLock and setAutoRenew record what was asked, with no task 
         transferLockStatus: "locked",
       }],
       ["task-example.com", "setAutoRenew", null, {
-        renew: { automatic: false, deleteAtExpiration: false, forced: false },
+        renew: {
+          automatic: false,
+          deleteAtExpiration: false,
+          forced: false,
+          manualPayment: true,
+          period: 12,
+        },
       }],
     ],
   );

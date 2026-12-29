@@ -38,7 +38,8 @@ export function fakeOvh(seed: {
         automatic: true,
         deleteAtExpiration: false,
         forced: false,
-        period: null,
+        manualPayment: false,
+        period: 12,
       },
     }]),
   );

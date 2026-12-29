@@ -259,11 +259,16 @@ async function refresh(client: OvhClient, zone: string): Promise<void> {
 /** Behavior type for the DNS zones of an OVHcloud account. */
 export const behavior = {
   type: "@mimor/ovh/dns",
-  version: "2026.12.29.1",
+  version: "2026.12.29.2",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
       toVersion: "2026.12.29.1",
+      description: "No change to the global arguments",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.29.2",
       description: "No change to the global arguments",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },

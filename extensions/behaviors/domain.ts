@@ -233,11 +233,16 @@ const DomainArg = z.object({
 /** Behavior type for the domain names of an OVHcloud account. */
 export const behavior = {
   type: "@mimor/ovh/domain",
-  version: "2026.12.29.1",
+  version: "2026.12.29.2",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
       toVersion: "2026.12.29.1",
+      description: "No change to the global arguments",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.29.2",
       description: "No change to the global arguments",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
@@ -372,8 +377,12 @@ export const behavior = {
         const client = clientFor(args, context);
         const [domain] = await domainNames(client, [args.domain]);
         const info = await readServiceInfos(client, domain);
+        // OVH shows a domain as renewed by hand while manualPayment is true,
+        // whatever automatic says, so its own control panel sets the two as
+        // opposites.
         const renew = {
           automatic: args.automatic,
+          manualPayment: !args.automatic,
           deleteAtExpiration: info.renew?.deleteAtExpiration ?? false,
           forced: info.renew?.forced ?? false,
           ...(info.renew?.period != null ? { period: info.renew.period } : {}),

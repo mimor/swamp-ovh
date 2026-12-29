@@ -110,7 +110,7 @@ Swamp refuses a literal value for a sensitive argument: use an expression.
 | `sync`            | `domains`, optional                                 | Stores every domain of the account, or the ones named.                   |
 | `setNameServers`  | `domain`, `nameServers`: at least two `{host, ip?}` | Asks OVH to point the domain at these name servers.                      |
 | `setTransferLock` | `domain`, `locked`                                  | Locks the domain against a transfer to another registrar, or unlocks it. |
-| `setAutoRenew`    | `domain`, `automatic`                               | Turns automatic renewal on or off, and keeps the other renewal settings. |
+| `setAutoRenew`    | `domain`, `automatic`                               | Turns automatic renewal on or off, and manual payment the other way.     |
 
 The records:
 
@@ -118,6 +118,13 @@ The records:
 | ----------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
 | `domain-<domain>` | `domain` | State, offer, expiry and renewal dates, `autoRenew`, the transfer lock, the name servers and DNSSEC state. |
 | `task-<domain>`   | `task`   | The last change a method asked for: what was sent, and OVH's task id when it queued one.                   |
+
+`setAutoRenew` sets OVH's `manualPayment` to the opposite of `automatic`, as the
+control panel of OVH does, which shows a domain as renewed by hand while
+`manualPayment` is true. `deleteAtExpiration`, `forced` and the renewal period
+stay as they are. Up to version `2026.12.29.1` it did not send `manualPayment`.
+If you turned automatic renewal on or off with an older version, update and run
+it again.
 
 A domain or zone the account does not have fails the method before anything is
 sent, and the error lists the ones it has.
