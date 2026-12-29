@@ -120,18 +120,20 @@ The records:
 | `domain-<domain>` | `domain` | State, offer, expiry and renewal dates, `autoRenew`, `manualPayment`, `deleteAtExpiration`, the transfer lock, the name servers and DNSSEC state. |
 | `task-<domain>`   | `task`   | The last change a method asked for: what was sent, and OVH's task id when it queued one.                                                          |
 
-`setAutoRenew` keeps `forced` and the renewal period, and sets the rest as the
-control panel of OVH does:
+`setAutoRenew` keeps `forced` and the renewal period, and changes two more
+settings along with `automatic`:
 
-- `manualPayment` becomes the opposite of `automatic`. OVH shows a domain as
-  renewed by hand while it is true.
+- `manualPayment` becomes the opposite of `automatic`, as in the control panel
+  of OVH, which shows a domain as renewed by hand while it is true.
 - Turning automatic renewal on clears `deleteAtExpiration`, also when you had
-  set it yourself: OVH refuses the two together.
+  set it yourself: OVH refuses the two together. Turning it off sends that
+  setting as it was.
 
 **Turning automatic renewal off can mark the domain for deletion.** OVH then set
 `deleteAtExpiration` by itself, although it was sent as false. The method warns
-when the domain is marked so, and `domain-<domain>` stores it. Turn automatic
-renewal on again, or renew the domain in the control panel, before it expires.
+when the domain is marked so, and `domain-<domain>` stores it. To keep the
+domain, turn automatic renewal on again before it expires. Whether a renewal by
+hand clears the mark has not been tried.
 
 Up to version `2026.12.29.1` the method did not send `manualPayment`, and could
 not turn automatic renewal on for a domain that was marked for deletion: OVH

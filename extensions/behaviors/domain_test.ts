@@ -189,6 +189,42 @@ Deno.test("setAutoRenew warns when OVH will delete the domain at expiration", as
   }
 });
 
+Deno.test("setAutoRenew says the change was made when the domain cannot be read afterwards", async () => {
+  for (const automatic of [false, true]) {
+    const ovh = seed();
+    ovh.failNext("GET /domain/example.com");
+    // The settings are read before the change, so let that one pass.
+    const get = ovh.client.get.bind(ovh.client);
+    let reads = 0;
+    // deno-lint-ignore no-explicit-any
+    (ovh.client as any).get = (path: string) =>
+      path.endsWith("/serviceInfos") && reads++ === 0
+        ? Promise.resolve(ovh.serviceInfos.get("example.com"))
+        : get(path);
+    const { context, getWrittenResources } = createModelTestContext({
+      globalArgs: creds,
+    });
+    const err = await assertRejects(() =>
+      run("setAutoRenew", {
+        domain: "example.com",
+        automatic,
+        _client: ovh.client,
+      }, context)
+    ) as Error;
+    assertEquals(
+      err.message.startsWith(
+        `Automatic renewal of example.com is now ${automatic ? "on" : "off"}, `,
+      ),
+      true,
+    );
+    assertEquals(err.message.includes("marked it for deletion"), !automatic);
+    assertEquals(err.message.includes("failed with 500"), true);
+    assertEquals(getWrittenResources().map((r) => r.name), [
+      "task-example.com",
+    ]);
+  }
+});
+
 Deno.test("setAutoRenew sends no period when OVH holds none", async () => {
   const ovh = seed();
   ovh.serviceInfos.set("example.com", { renew: null });

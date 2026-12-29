@@ -375,10 +375,11 @@ export const behavior = {
     },
 
     setAutoRenew: {
-      description: "Turn automatic renewal of a domain on or off",
+      description:
+        "Turn automatic renewal of a domain on or off; OVH may mark a domain for deletion at expiration when it goes off",
       arguments: DomainArg.extend({
         automatic: z.boolean().describe(
-          "true to renew automatically, false for manual renewal",
+          "true to renew automatically, which clears a mark for deletion; false for manual renewal, after which OVH may delete the domain when it expires",
         ),
       }),
       execute: async (
@@ -408,7 +409,19 @@ export const behavior = {
           { renew },
           null,
         );
-        const record = await readDomain(client, domain);
+        const record = await readDomain(client, domain).catch((cause) => {
+          const reason = cause instanceof Error ? cause.message : cause;
+          throw new Error(
+            `Automatic renewal of ${domain} is now ${
+              args.automatic ? "on" : "off"
+            }, but the domain could not be read afterwards${
+              args.automatic
+                ? ""
+                : ", and OVH may have marked it for deletion at expiration"
+            }. Run sync to see its state. ${reason}`,
+            { cause },
+          );
+        });
         const dataHandles = [task, await writeDomain(context, record)];
         context.logger.info(
           "Set automatic renewal of {domain} to {automatic}",
