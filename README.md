@@ -176,6 +176,9 @@ and by a fresh `records-<zone>`. When there was nothing to change, the status is
 `unchanged`, and the zone is refreshed all the same, in case an earlier run
 changed it and could not publish that. A dry run never refreshes.
 
+A refresh publishes every pending change of the zone, also one that was made
+elsewhere and not published yet.
+
 ### How values are compared
 
 Values must match exactly, with two exceptions:

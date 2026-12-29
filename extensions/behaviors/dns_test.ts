@@ -422,7 +422,12 @@ Deno.test("a refresh that fails with nothing to change is recorded and fails the
       _client: ovh.client,
     }, context)
   );
-  assertEquals((err as Error).message.includes("zone refresh failed"), true);
+  const { message } = err as Error;
+  assertEquals(
+    message.includes("nothing left to change, but the zone refresh failed"),
+    true,
+  );
+  assertEquals(message.includes("part-way"), false);
   const written = getWrittenResources();
   assertEquals(written.map((w) => w.specName), ["change", "records"]);
   assertEquals([written[0].data.status, written[0].data.refreshed], [

@@ -551,6 +551,15 @@ async function carryOut(
     updated: done.updated.length,
     deleted: done.deleted.length,
   };
+  if (error && changes === 0) {
+    context.logger.warning(
+      "{operation} on {zone} had nothing left to change, but could not refresh the zone",
+      counts,
+    );
+    throw new Error(
+      `${opts.operation} on ${zone} had nothing left to change, but the ${error}. Run it again to publish the zone.`,
+    );
+  }
   if (error) {
     context.logger.warning(
       "{operation} on {zone} stopped part-way after {created} created, {updated} updated, {deleted} deleted",
