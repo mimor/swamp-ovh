@@ -92,7 +92,8 @@ records:
 
 ## Global arguments
 
-Both types take the same four:
+Both types take the same four. In the United States the API of OVH has zones but
+no domains, so with `ovh-us` only the dns type works:
 
 | Argument            | Default  | Meaning                                                               |
 | ------------------- | -------- | --------------------------------------------------------------------- |
@@ -122,9 +123,10 @@ The records:
 `setAutoRenew` sets OVH's `manualPayment` to the opposite of `automatic`, as the
 control panel of OVH does, which shows a domain as renewed by hand while
 `manualPayment` is true. `deleteAtExpiration`, `forced` and the renewal period
-stay as they are. Up to version `2026.12.29.1` it did not send `manualPayment`.
-If you turned automatic renewal on or off with an older version, update and run
-it again.
+stay as they are, so a domain that is set to be deleted when it expires stays
+set to that, also with automatic renewal on. Clear it in the control panel. Up
+to version `2026.12.29.1` it did not send `manualPayment`. If you turned
+automatic renewal on or off with an older version, update and run it again.
 
 A domain or zone the account does not have fails the method before anything is
 sent, and the error lists the ones it has.

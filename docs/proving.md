@@ -72,8 +72,9 @@ The paths, methods, request bodies and answers the extension uses were compared
 with <https://eu.api.ovh.com/1.0/domain.json> on 2026-12-18: every call exists
 there as a production call, the bodies sent hold only fields the schema lets a
 caller set, and the record types accepted are the schema's
-`domain.zone.RecordTypeEnum`. The schemas of the `ovh-ca` and `ovh-us` regions
-offer `/domain` as well.
+`domain.zone.RecordTypeEnum`. The schema of the `ovh-ca` region offers `/domain`
+as well. That of `ovh-us` has `/domain/zone` only, so the domain type cannot
+work there; this page said otherwise until 2026-12-29.
 
 ### Not run
 
