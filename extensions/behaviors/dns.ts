@@ -259,8 +259,15 @@ async function refresh(client: OvhClient, zone: string): Promise<void> {
 /** Behavior type for the DNS zones of an OVHcloud account. */
 export const behavior = {
   type: "@mimor/ovh/dns",
-  version: "2026.12.18.1",
+  version: "2026.12.29.1",
   globalArguments: GlobalArgsSchema,
+  upgrades: [
+    {
+      toVersion: "2026.12.29.1",
+      description: "No change to the global arguments",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+  ],
   resources: {
     zone: {
       description: "A DNS zone hosted at OVH, one per zone (zone-<name>)",
@@ -458,7 +465,11 @@ export const behavior = {
   },
 };
 
-/** Apply a plan (unless dry), refresh the zone, and record what happened. */
+/**
+ * Apply a plan (unless dry), refresh the zone, and record what happened. The
+ * zone is refreshed with nothing to change too: an earlier run may have
+ * changed it and failed to publish that, which OVH does not tell.
+ */
 async function carryOut(
   client: OvhClient,
   context: Context,
@@ -482,7 +493,7 @@ async function carryOut(
     to: { ...u.from, ...u.to },
   });
 
-  if (opts.dryRun || changes === 0) {
+  if (opts.dryRun) {
     context.logger.info(
       "{operation} on {zone}: {changes} change(s) planned, none made",
       { operation: opts.operation, zone, changes },
@@ -505,8 +516,9 @@ async function carryOut(
   const done = await applyPlan(client, zone, plan);
   const madeAny =
     done.created.length + done.updated.length + done.deleted.length > 0;
+  const publish = madeAny || changes === 0;
   let refreshError: string | undefined;
-  if (madeAny) {
+  if (publish) {
     await refresh(client, zone).catch((e) => {
       refreshError = `zone refresh failed: ${
         e instanceof Error ? e.message : e
@@ -519,14 +531,18 @@ async function carryOut(
   const handles = [
     await context.writeResource("change", `change-${zone}`, {
       ...base,
-      status: error ? "partial" : "applied",
+      status: error ? "partial" : changes === 0 ? "unchanged" : "applied",
       created: done.created,
       updated: done.updated.map(toRecord),
       deleted: done.deleted,
-      refreshed: madeAny && !refreshError,
+      refreshed: publish && !refreshError,
       ...(error ? { error } : {}),
     }),
-    await writeRecords(context, zone, await readRecords(client, zone)),
+    await writeRecords(
+      context,
+      zone,
+      changes === 0 ? existing : await readRecords(client, zone),
+    ),
   ];
   const counts = {
     operation: opts.operation,
