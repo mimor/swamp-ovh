@@ -1,5 +1,24 @@
 # Proving
 
+## 2026.12.29.2: automatic renewal off and on
+
+### First session
+
+Run on 2026-12-29 with the code as it was then, against one domain on the
+maintainer's own account in the `ovh-eu` region, which was on automatic renewal.
+
+Verdict of the maintainer: **not proven**
+
+| Step                                                | Result                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------- |
+| `setAutoRenew` with `automatic: false`              | accepted; OVH stored `deleteAtExpiration: true`, sent as false |
+| `setAutoRenew` with `automatic: true`, 2026.12.29.1 | refused with `400: Arguments conflicting`                      |
+| `setAutoRenew` with `automatic: true`, this version | refused with the same error, twice                             |
+| the first settings sent by hand                     | accepted; the domain was as before                             |
+
+The method sent `deleteAtExpiration` back as it had read it, which OVH refuses
+together with `automatic: true`. It is sent as false then since.
+
 ## 2026.12.29.1: a refresh with nothing left to change
 
 Run on 2026-12-29 by `swamp` 20261229.022328.0 with the reviewed code, against

@@ -44,6 +44,12 @@ const DomainSchema = z.object({
   autoRenew: z.boolean().nullable().describe(
     "Whether OVH renews it automatically",
   ),
+  manualPayment: z.boolean().nullable().optional().describe(
+    "Whether it has to be renewed and paid by hand",
+  ),
+  deleteAtExpiration: z.boolean().nullable().optional().describe(
+    "Whether OVH deletes it when the registration runs out",
+  ),
   transferLockStatus: z.string().describe("locked, unlocked, …"),
   nameServerType: z.string().describe(
     "Where the name servers are: hosted or hosting at OVH, external, …",
@@ -75,7 +81,10 @@ type Context = {
     name: string,
     data: Record<string, unknown>,
   ) => Promise<Handle>;
-  logger: { info: (msg: string, props?: Record<string, unknown>) => void };
+  logger: {
+    info: (msg: string, props?: Record<string, unknown>) => void;
+    warning: (msg: string, props?: Record<string, unknown>) => void;
+  };
 };
 type ClientArg = { _client?: OvhClient };
 
@@ -162,6 +171,8 @@ export function toDomainRecord(
     renewalDate: d.renewalDate ?? undefined,
     renewalState: d.renewalState ?? undefined,
     autoRenew: info?.renew?.automatic ?? null,
+    manualPayment: info?.renew?.manualPayment ?? null,
+    deleteAtExpiration: info?.renew?.deleteAtExpiration ?? null,
     transferLockStatus: d.transferLockStatus,
     nameServerType: d.nameServerType,
     nameServers: (d.nameServers ?? []).map((ns) => ({
@@ -379,19 +390,26 @@ export const behavior = {
         const info = await readServiceInfos(client, domain);
         // OVH shows a domain as renewed by hand while manualPayment is true,
         // whatever automatic says, so its own control panel sets the two as
-        // opposites.
+        // opposites. It refuses automatic together with deleteAtExpiration,
+        // which it sets by itself when automatic renewal goes off.
         const renew = {
           automatic: args.automatic,
           manualPayment: !args.automatic,
-          deleteAtExpiration: info.renew?.deleteAtExpiration ?? false,
+          deleteAtExpiration: !args.automatic &&
+            (info.renew?.deleteAtExpiration ?? false),
           forced: info.renew?.forced ?? false,
           ...(info.renew?.period != null ? { period: info.renew.period } : {}),
         };
         await client.put(`/domain/${seg(domain)}/serviceInfos`, { renew });
-        const dataHandles = [
-          await writeTask(context, domain, "setAutoRenew", { renew }, null),
-          await writeDomain(context, await readDomain(client, domain)),
-        ];
+        const task = await writeTask(
+          context,
+          domain,
+          "setAutoRenew",
+          { renew },
+          null,
+        );
+        const record = await readDomain(client, domain);
+        const dataHandles = [task, await writeDomain(context, record)];
         context.logger.info(
           "Set automatic renewal of {domain} to {automatic}",
           {
@@ -399,6 +417,12 @@ export const behavior = {
             automatic: args.automatic,
           },
         );
+        if (record.deleteAtExpiration) {
+          context.logger.warning(
+            "OVH will delete {domain} when it expires, on {expirationDate}",
+            { domain, expirationDate: record.expirationDate },
+          );
+        }
         return { dataHandles };
       },
     },

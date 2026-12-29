@@ -115,18 +115,27 @@ Swamp refuses a literal value for a sensitive argument: use an expression.
 
 The records:
 
-| Record            | Resource | Holds                                                                                                      |
-| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `domain-<domain>` | `domain` | State, offer, expiry and renewal dates, `autoRenew`, the transfer lock, the name servers and DNSSEC state. |
-| `task-<domain>`   | `task`   | The last change a method asked for: what was sent, and OVH's task id when it queued one.                   |
+| Record            | Resource | Holds                                                                                                                                             |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain-<domain>` | `domain` | State, offer, expiry and renewal dates, `autoRenew`, `manualPayment`, `deleteAtExpiration`, the transfer lock, the name servers and DNSSEC state. |
+| `task-<domain>`   | `task`   | The last change a method asked for: what was sent, and OVH's task id when it queued one.                                                          |
 
-`setAutoRenew` sets OVH's `manualPayment` to the opposite of `automatic`, as the
-control panel of OVH does, which shows a domain as renewed by hand while
-`manualPayment` is true. `deleteAtExpiration`, `forced` and the renewal period
-stay as they are, so a domain that is set to be deleted when it expires stays
-set to that, also with automatic renewal on. Clear it in the control panel. Up
-to version `2026.12.29.1` it did not send `manualPayment`. If you turned
-automatic renewal on or off with an older version, update and run it again.
+`setAutoRenew` keeps `forced` and the renewal period, and sets the rest as the
+control panel of OVH does:
+
+- `manualPayment` becomes the opposite of `automatic`. OVH shows a domain as
+  renewed by hand while it is true.
+- Turning automatic renewal on clears `deleteAtExpiration`, also when you had
+  set it yourself: OVH refuses the two together.
+
+**Turning automatic renewal off can mark the domain for deletion.** OVH then set
+`deleteAtExpiration` by itself, although it was sent as false. The method warns
+when the domain is marked so, and `domain-<domain>` stores it. Turn automatic
+renewal on again, or renew the domain in the control panel, before it expires.
+
+Up to version `2026.12.29.1` the method did not send `manualPayment`, and could
+not turn automatic renewal on for a domain that was marked for deletion: OVH
+answered `Arguments conflicting`.
 
 A domain or zone the account does not have fails the method before anything is
 sent, and the error lists the ones it has.
