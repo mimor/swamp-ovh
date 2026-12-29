@@ -1,5 +1,28 @@
 # Proving
 
+## 2026.12.29.1: a refresh with nothing left to change
+
+Run on 2026-12-29 by `swamp` 20261229.022328.0 with the reviewed code, against
+one zone of 21 records on the maintainer's own account in the `ovh-eu` region.
+The consumer key could read the account and refresh that zone, and could not
+create, change or delete a record.
+
+Verdict of the maintainer: **proven**
+
+| Step                                                           | Result                                                   |
+| -------------------------------------------------------------- | -------------------------------------------------------- |
+| `listZones` and `syncRecords` of the zone                      | stored the zone and its 21 records                       |
+| `ensureRecords` of a record that is there, `dryRun: true`      | `unchanged`, not refreshed                               |
+| `deleteRecords` of a name that is not there, without `confirm` | `unchanged`, not refreshed                               |
+| `ensureRecords` of the same record                             | `unchanged`, refreshed; the serial and last update moved |
+| `deleteRecords` of the same name, `confirm: true`              | `unchanged`, refreshed; the serial and last update moved |
+| `syncRecords` of the zone again                                | the same 21 records                                      |
+
+Not run: a refresh that OVH refuses, which cannot be brought about there and is
+covered by the tests only, and a run that creates, updates or deletes a record.
+
+## 2026.12.18.1: the first release
+
 What was run before `@mimor/ovh` was first published, on 2026-12-18, by `swamp`
 20261218.014708.0 running the extension from the private repository it was
 developed in, before this public one was made from it, against the maintainer's
@@ -7,7 +30,7 @@ own OVHcloud account in the `ovh-eu` region. The keys came from a swamp vault;
 none was typed or printed. The records themselves stay out of the repo; this
 page holds what was read from them.
 
-## Verdict
+### Verdict
 
 **To be judged by the maintainer.**
 
@@ -15,14 +38,14 @@ Every method that only reads ran against the live account and did what the
 README says. No method that changes anything at OVH has been run against a live
 account: those are covered by the tests only.
 
-## The bar
+### The bar
 
 - Every read-only method of both types runs against the live account.
 - Nothing on the account is changed. No method that can change a domain or a
   zone is run, not even as a dry run.
 - What the methods store matches what the OVH API schema says it returns.
 
-## Runs
+### Runs
 
 | Step                                      | Result                                                                                      |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -43,7 +66,7 @@ What the runs showed about the API, beyond its schema:
 - OVH names its own name servers `hosting` on these domains, where its schema
   also lists `hosted`. The extension stores the name as it comes.
 
-## Checked against the API schema
+### Checked against the API schema
 
 The paths, methods, request bodies and answers the extension uses were compared
 with <https://eu.api.ovh.com/1.0/domain.json> on 2026-12-18: every call exists
@@ -52,7 +75,7 @@ caller set, and the record types accepted are the schema's
 `domain.zone.RecordTypeEnum`. The schemas of the `ovh-ca` and `ovh-us` regions
 offer `/domain` as well.
 
-## Not run
+### Not run
 
 - `ensureRecords` and `deleteRecords`, also not as a dry run.
 - `setNameServers`, `setTransferLock` and `setAutoRenew`.

@@ -233,8 +233,15 @@ const DomainArg = z.object({
 /** Behavior type for the domain names of an OVHcloud account. */
 export const behavior = {
   type: "@mimor/ovh/domain",
-  version: "2026.12.18.1",
+  version: "2026.12.29.1",
   globalArguments: GlobalArgsSchema,
+  upgrades: [
+    {
+      toVersion: "2026.12.29.1",
+      description: "No change to the global arguments",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+  ],
   resources: {
     domain: {
       description: "A registered domain, one per domain (domain-<name>)",

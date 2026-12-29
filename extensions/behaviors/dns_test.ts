@@ -115,7 +115,7 @@ Deno.test("ensureRecords applies, refreshes the zone once and re-reads the recor
   assertEquals(written[1].data.count, 3);
 });
 
-Deno.test("ensureRecords with nothing to do does not refresh", async () => {
+Deno.test("ensureRecords with nothing to do still refreshes the zone", async () => {
   const ovh = seed();
   const { context, getWrittenResources } = createModelTestContext({
     globalArgs: creds,
@@ -125,8 +125,33 @@ Deno.test("ensureRecords with nothing to do does not refresh", async () => {
     records: [{ subDomain: "@", fieldType: "A", target: "192.0.2.10" }],
     _client: ovh.client,
   }, context);
+  assertEquals(ovh.refreshed, ["example.com"]);
+  const change = getWrittenResources()[0].data;
+  assertEquals([change.status, change.refreshed], ["unchanged", true]);
+});
+
+Deno.test("a dry run with nothing to do does not refresh", async () => {
+  const ovh = seed();
+  const { context, getWrittenResources } = createModelTestContext({
+    globalArgs: creds,
+  });
+  await run("ensureRecords", {
+    zone: "example.com",
+    records: [{ subDomain: "@", fieldType: "A", target: "192.0.2.10" }],
+    dryRun: true,
+    _client: ovh.client,
+  }, context);
+  await run("deleteRecords", {
+    zone: "example.com",
+    records: [{ subDomain: "gone", fieldType: "A" }],
+    _client: ovh.client,
+  }, context);
   assertEquals(ovh.refreshed, []);
-  assertEquals(getWrittenResources()[0].data.status, "unchanged");
+  assertEquals(
+    getWrittenResources().filter((w) => w.specName === "change")
+      .map((w) => [w.data.status, w.data.refreshed]),
+    [["unchanged", false], ["unchanged", false]],
+  );
 });
 
 Deno.test("a failure part-way records what was applied, refreshes, and fails the run", async () => {
@@ -332,7 +357,7 @@ Deno.test("deleteRecords with confirm and dryRun still only plans", async () => 
   assertEquals((change.deleted as { id: number }[]).map((r) => r.id), [2]);
 });
 
-Deno.test("deleteRecords of a record that is already gone changes nothing and succeeds", async () => {
+Deno.test("deleteRecords of a record that is already gone only refreshes the zone", async () => {
   const ovh = seed();
   const { context, getWrittenResources } = createModelTestContext({
     globalArgs: creds,
@@ -344,7 +369,71 @@ Deno.test("deleteRecords of a record that is already gone changes nothing and su
     _client: ovh.client,
   }, context);
   assertEquals(getWrittenResources()[0].data.status, "unchanged");
-  assertEquals(ovh.calls.filter((c) => !c.startsWith("GET")), []);
+  assertEquals(ovh.calls.filter((c) => !c.startsWith("GET")), [
+    "POST /domain/zone/example.com/refresh",
+  ]);
+});
+
+Deno.test("running a change again after its refresh failed publishes it", async () => {
+  const changes = [
+    ["ensureRecords", {
+      records: [{ subDomain: "api", fieldType: "A", target: "192.0.2.20" }],
+    }],
+    ["deleteRecords", {
+      records: [{ subDomain: "www", fieldType: "CNAME" }],
+      confirm: true,
+    }],
+  ] as const;
+  for (const [method, args] of changes) {
+    const ovh = seed();
+    const { context, getWrittenResources } = createModelTestContext({
+      globalArgs: creds,
+    });
+    const again = () =>
+      run(method, {
+        zone: "example.com",
+        ...args,
+        _client: ovh.client,
+      }, context);
+    ovh.failNext("POST /domain/zone/example.com/refresh");
+    await assertRejects(again);
+    assertEquals(ovh.refreshed, []);
+    await again();
+    assertEquals(ovh.refreshed, ["example.com"]);
+    const change = getWrittenResources().filter((w) => w.specName === "change")
+      .at(-1)!;
+    assertEquals([change.data.status, change.data.refreshed], [
+      "unchanged",
+      true,
+    ]);
+  }
+});
+
+Deno.test("a refresh that fails with nothing to change is recorded and fails the run", async () => {
+  const ovh = seed();
+  ovh.failNext("POST /domain/zone/example.com/refresh");
+  const { context, getWrittenResources } = createModelTestContext({
+    globalArgs: creds,
+  });
+  const err = await assertRejects(() =>
+    run("ensureRecords", {
+      zone: "example.com",
+      records: [{ subDomain: "@", fieldType: "A", target: "192.0.2.10" }],
+      _client: ovh.client,
+    }, context)
+  );
+  const { message } = err as Error;
+  assertEquals(
+    message.includes("nothing left to change, but the zone refresh failed"),
+    true,
+  );
+  assertEquals(message.includes("part-way"), false);
+  const written = getWrittenResources();
+  assertEquals(written.map((w) => w.specName), ["change", "records"]);
+  assertEquals([written[0].data.status, written[0].data.refreshed], [
+    "partial",
+    false,
+  ]);
 });
 
 Deno.test("a refresh that fails after the records changed is recorded and fails the run", async () => {

@@ -173,7 +173,11 @@ With `dryRun: true` either method reads the zone, writes the plan to
 `change-<zone>` with `status: planned`, and changes nothing. A change that is
 made is followed by one refresh of the zone, which is what makes OVH publish it,
 and by a fresh `records-<zone>`. When there was nothing to change, the status is
-`unchanged` and the zone is not refreshed.
+`unchanged`, and the zone is refreshed all the same, in case an earlier run
+changed it and could not publish that. A dry run never refreshes.
+
+A refresh publishes every pending change of the zone, also one that was made
+elsewhere and not published yet.
 
 ### How values are compared
 
@@ -195,6 +199,12 @@ refreshes the zone, so that what was changed is published, and writes
 `change-<zone>` with `status: partial`, the records it did change and the error,
 and a fresh `records-<zone>`. Run the same change again to finish it: what is
 already there is left alone.
+
+When the refresh itself fails, the method fails the same way. The records are
+changed at OVH by then but not published. Run the same change again: it finds
+nothing left to change and refreshes the zone. Up to version `2026.12.18.1` it
+did not, so after such a failure with an older version, update and run the
+change once more.
 
 ## Errors
 
