@@ -2,6 +2,20 @@
 
 ## 2026.12.29.2: automatic renewal off and on
 
+### Second session
+
+Run on 2026-12-29 with the reviewed code, against the same domain.
+
+Verdict of the maintainer: **proven**
+
+| Step                                   | Result                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `setAutoRenew` with `automatic: false` | accepted; OVH set `deleteAtExpiration: true` again; the method stored that and warned |
+| `setAutoRenew` with `automatic: true`  | accepted; `manualPayment` and `deleteAtExpiration` false; every setting was as before |
+
+Not run: what OVH does when only `manualPayment` is left out, a renewal by hand
+of a domain that is marked for deletion, and the methods that did not change.
+
 ### First session
 
 Run on 2026-12-29 with the code as it was then, against one domain on the
