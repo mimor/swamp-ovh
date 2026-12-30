@@ -38,7 +38,8 @@ export function fakeOvh(seed: {
         automatic: true,
         deleteAtExpiration: false,
         forced: false,
-        period: null,
+        manualPayment: false,
+        period: 12,
       },
     }]),
   );
@@ -159,7 +160,18 @@ export function fakeOvh(seed: {
         return Promise.resolve(json(serviceInfos.get(name)));
       }
       if (rest === "/serviceInfos" && method === "PUT") {
-        serviceInfos.set(name, { ...serviceInfos.get(name), ...body });
+        // As the live API did on 2026-12-29: it refuses to renew a domain that
+        // is to be deleted, and marks one for deletion when renewal goes off.
+        const { automatic, deleteAtExpiration } = body.renew;
+        if (automatic && deleteAtExpiration) {
+          return Promise.resolve(
+            json({ message: "Arguments conflicting" }, 400),
+          );
+        }
+        serviceInfos.set(name, {
+          ...serviceInfos.get(name),
+          renew: { ...body.renew, deleteAtExpiration: !automatic },
+        });
         return Promise.resolve(json(undefined));
       }
       if (rest === "/nameServers/update" && method === "POST") {

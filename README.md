@@ -92,7 +92,8 @@ records:
 
 ## Global arguments
 
-Both types take the same four:
+Both types take the same four. In the United States the API of OVH has zones but
+no domains, so with `ovh-us` only the dns type works:
 
 | Argument            | Default  | Meaning                                                               |
 | ------------------- | -------- | --------------------------------------------------------------------- |
@@ -110,14 +111,33 @@ Swamp refuses a literal value for a sensitive argument: use an expression.
 | `sync`            | `domains`, optional                                 | Stores every domain of the account, or the ones named.                   |
 | `setNameServers`  | `domain`, `nameServers`: at least two `{host, ip?}` | Asks OVH to point the domain at these name servers.                      |
 | `setTransferLock` | `domain`, `locked`                                  | Locks the domain against a transfer to another registrar, or unlocks it. |
-| `setAutoRenew`    | `domain`, `automatic`                               | Turns automatic renewal on or off, and keeps the other renewal settings. |
+| `setAutoRenew`    | `domain`, `automatic`                               | Turns automatic renewal on or off, and manual payment the other way.     |
 
 The records:
 
-| Record            | Resource | Holds                                                                                                      |
-| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `domain-<domain>` | `domain` | State, offer, expiry and renewal dates, `autoRenew`, the transfer lock, the name servers and DNSSEC state. |
-| `task-<domain>`   | `task`   | The last change a method asked for: what was sent, and OVH's task id when it queued one.                   |
+| Record            | Resource | Holds                                                                                                                                             |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain-<domain>` | `domain` | State, offer, expiry and renewal dates, `autoRenew`, `manualPayment`, `deleteAtExpiration`, the transfer lock, the name servers and DNSSEC state. |
+| `task-<domain>`   | `task`   | The last change a method asked for: what was sent, and OVH's task id when it queued one.                                                          |
+
+`setAutoRenew` keeps `forced` and the renewal period, and changes two more
+settings along with `automatic`:
+
+- `manualPayment` becomes the opposite of `automatic`, as in the control panel
+  of OVH, which shows a domain as renewed by hand while it is true.
+- Turning automatic renewal on clears `deleteAtExpiration`, also when you had
+  set it yourself: OVH refuses the two together. Turning it off sends that
+  setting as it was.
+
+**Turning automatic renewal off can mark the domain for deletion.** OVH then set
+`deleteAtExpiration` by itself, although it was sent as false. The method warns
+when the domain is marked so, and `domain-<domain>` stores it. To keep the
+domain, turn automatic renewal on again before it expires. Whether a renewal by
+hand clears the mark has not been tried.
+
+Up to version `2026.12.29.1` the method did not send `manualPayment`, and could
+not turn automatic renewal on for a domain that was marked for deletion: OVH
+answered `Arguments conflicting`.
 
 A domain or zone the account does not have fails the method before anything is
 sent, and the error lists the ones it has.

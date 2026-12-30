@@ -1,5 +1,38 @@
 # Proving
 
+## 2026.12.29.2: automatic renewal off and on
+
+### Second session
+
+Run on 2026-12-29 with the reviewed code, against the same domain.
+
+Verdict of the maintainer: **proven**
+
+| Step                                   | Result                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `setAutoRenew` with `automatic: false` | accepted; OVH set `deleteAtExpiration: true` again; the method stored that and warned |
+| `setAutoRenew` with `automatic: true`  | accepted; `manualPayment` and `deleteAtExpiration` false; every setting was as before |
+
+Not run: what OVH does when only `manualPayment` is left out, a renewal by hand
+of a domain that is marked for deletion, and the methods that did not change.
+
+### First session
+
+Run on 2026-12-29 with the code as it was then, against one domain on the
+maintainer's own account in the `ovh-eu` region, which was on automatic renewal.
+
+Verdict of the maintainer: **not proven**
+
+| Step                                                | Result                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------- |
+| `setAutoRenew` with `automatic: false`              | accepted; OVH stored `deleteAtExpiration: true`, sent as false |
+| `setAutoRenew` with `automatic: true`, 2026.12.29.1 | refused with `400: Arguments conflicting`                      |
+| `setAutoRenew` with `automatic: true`, this version | refused with the same error, twice                             |
+| the first settings sent by hand                     | accepted; the domain was as before                             |
+
+The method sent `deleteAtExpiration` back as it had read it, which OVH refuses
+together with `automatic: true`. It is sent as false then since.
+
 ## 2026.12.29.1: a refresh with nothing left to change
 
 Run on 2026-12-29 by `swamp` 20261229.022328.0 with the reviewed code, against
@@ -72,8 +105,9 @@ The paths, methods, request bodies and answers the extension uses were compared
 with <https://eu.api.ovh.com/1.0/domain.json> on 2026-12-18: every call exists
 there as a production call, the bodies sent hold only fields the schema lets a
 caller set, and the record types accepted are the schema's
-`domain.zone.RecordTypeEnum`. The schemas of the `ovh-ca` and `ovh-us` regions
-offer `/domain` as well.
+`domain.zone.RecordTypeEnum`. The schema of the `ovh-ca` region offers `/domain`
+as well. That of `ovh-us` has `/domain/zone` only, so the domain type cannot
+work there; this page said otherwise until 2026-12-29.
 
 ### Not run
 

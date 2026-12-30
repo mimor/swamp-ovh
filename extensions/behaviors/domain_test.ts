@@ -117,18 +117,128 @@ Deno.test("setTransferLock unlocks a domain", async () => {
   assertEquals(ovh.domains.get("example.org")!.transferLockStatus, "unlocked");
 });
 
-Deno.test("setAutoRenew keeps the other renewal settings", async () => {
+Deno.test("setAutoRenew sets manual payment to its opposite and keeps forced and the period", async () => {
+  for (const automatic of [true, false]) {
+    for (const manualPayment of [true, false, null]) {
+      for (const deleteAtExpiration of [true, false]) {
+        const ovh = seed();
+        ovh.serviceInfos.set("example.com", {
+          renew: {
+            automatic: !automatic,
+            deleteAtExpiration,
+            forced: true,
+            manualPayment,
+            period: 24,
+          },
+        });
+        const { context } = createModelTestContext({ globalArgs: creds });
+        await run("setAutoRenew", {
+          domain: "example.com",
+          automatic,
+          _client: ovh.client,
+        }, context);
+        assertEquals(ovh.bodies.map((b) => b.body), [{
+          renew: {
+            automatic,
+            deleteAtExpiration: automatic ? false : deleteAtExpiration,
+            forced: true,
+            manualPayment: !automatic,
+            period: 24,
+          },
+        }]);
+      }
+    }
+  }
+});
+
+Deno.test("setAutoRenew turns renewal off and on again, and stores what OVH holds each time", async () => {
   const ovh = seed();
+  const before = ovh.serviceInfos.get("example.com")!.renew;
+  const { context, getWrittenResources } = createModelTestContext({
+    globalArgs: creds,
+  });
+  for (const automatic of [false, true]) {
+    await run("setAutoRenew", {
+      domain: "example.com",
+      automatic,
+      _client: ovh.client,
+    }, context);
+  }
+  assertEquals(ovh.serviceInfos.get("example.com")!.renew, before);
+  const stored = getWrittenResources().filter((w) => w.specName === "domain");
+  assertEquals(
+    stored.map((
+      { data: d },
+    ) => [d.autoRenew, d.manualPayment, d.deleteAtExpiration]),
+    [[false, true, true], [true, false, false]],
+  );
+});
+
+Deno.test("setAutoRenew warns when OVH will delete the domain at expiration", async () => {
+  for (const automatic of [false, true]) {
+    const ovh = seed();
+    const { context, getLogsByLevel } = createModelTestContext({
+      globalArgs: creds,
+    });
+    await run("setAutoRenew", {
+      domain: "example.com",
+      automatic,
+      _client: ovh.client,
+    }, context);
+    assertEquals(getLogsByLevel("warning").length, automatic ? 0 : 1);
+  }
+});
+
+Deno.test("setAutoRenew says the change was made when the domain cannot be read afterwards", async () => {
+  for (const automatic of [false, true]) {
+    const ovh = seed();
+    ovh.failNext("GET /domain/example.com");
+    // The settings are read before the change, so let that one pass.
+    const get = ovh.client.get.bind(ovh.client);
+    let reads = 0;
+    // deno-lint-ignore no-explicit-any
+    (ovh.client as any).get = (path: string) =>
+      path.endsWith("/serviceInfos") && reads++ === 0
+        ? Promise.resolve(ovh.serviceInfos.get("example.com"))
+        : get(path);
+    const { context, getWrittenResources } = createModelTestContext({
+      globalArgs: creds,
+    });
+    const err = await assertRejects(() =>
+      run("setAutoRenew", {
+        domain: "example.com",
+        automatic,
+        _client: ovh.client,
+      }, context)
+    ) as Error;
+    assertEquals(
+      err.message.startsWith(
+        `Automatic renewal of example.com is now ${automatic ? "on" : "off"}, `,
+      ),
+      true,
+    );
+    assertEquals(err.message.includes("marked it for deletion"), !automatic);
+    assertEquals(err.message.includes("failed with 500"), true);
+    assertEquals(getWrittenResources().map((r) => r.name), [
+      "task-example.com",
+    ]);
+  }
+});
+
+Deno.test("setAutoRenew sends no period when OVH holds none", async () => {
+  const ovh = seed();
+  ovh.serviceInfos.set("example.com", { renew: null });
   const { context } = createModelTestContext({ globalArgs: creds });
   await run("setAutoRenew", {
     domain: "example.com",
-    automatic: false,
+    automatic: true,
     _client: ovh.client,
   }, context);
   assertEquals(ovh.serviceInfos.get("example.com")!.renew, {
-    automatic: false,
+    automatic: true,
     deleteAtExpiration: false,
     forced: false,
+    manualPayment: false,
   });
 });
 
@@ -214,7 +324,13 @@ Deno.test("setTransferLock and setAutoRenew record what was asked, with no task 
         transferLockStatus: "locked",
       }],
       ["task-example.com", "setAutoRenew", null, {
-        renew: { automatic: false, deleteAtExpiration: false, forced: false },
+        renew: {
+          automatic: false,
+          deleteAtExpiration: false,
+          forced: false,
+          manualPayment: true,
+          period: 12,
+        },
       }],
     ],
   );
@@ -233,6 +349,8 @@ Deno.test("sync stores null for automatic renewal when OVH gives no renewal sett
   const written = getWrittenResources();
   assertEquals(written.map((w) => w.name), ["domain-example.org"]);
   assertEquals(written[0].data.autoRenew, null);
+  assertEquals(written[0].data.manualPayment, null);
+  assertEquals(written[0].data.deleteAtExpiration, null);
 });
 
 Deno.test("every resource a domain method writes fits the schema of its spec", async () => {
